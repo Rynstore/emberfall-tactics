@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics — turn-based tactics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: radial-gradient(1200px 700px at 30% 0%, #2b2140 0%, #171126 55%, #0d0a18 100%);
+    color: #f3e9d2; display: flex; flex-direction: column; align-items: center;
+  }
+  header {
+    width: 1280px; max-width: 100vw; height: 58px; flex: none;
+    display: flex; align-items: center; gap: 14px; padding: 6px 14px;
+  }
+  h1 { font-size: 27px; letter-spacing: 1px; color: #ffb45e; text-shadow: 0 2px 0 #6b2d12, 0 0 18px #ff7a2a55; white-space: nowrap; }
+  h1 .sub { color: #cdbcf5; font-size: 13px; letter-spacing: 3px; vertical-align: 6px; margin-left: 6px; }
+  #objective { font-size: 13.5px; color: #e8dcc0; background: #ffffff14; border: 1px solid #ffffff2a; border-radius: 9px; padding: 6px 11px; line-height: 1.25; }
+  #objective b { color: #ffd98a; }
+  .spacer { flex: 1; }
+  .pill { font-size: 13px; font-weight: bold; background: #3a2a5e; border: 1px solid #7a5fc0; color: #e6dbff; border-radius: 999px; padding: 6px 13px; white-space: nowrap; }
+  button {
+    font: inherit; font-weight: bold; cursor: pointer; color: #2a1608;
+    background: linear-gradient(#ffd98a, #f2a94b); border: 1px solid #a86a1e; border-radius: 9px;
+    padding: 7px 13px; box-shadow: 0 2px 0 #7c4c12; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:disabled { opacity: .38; cursor: default; box-shadow: none; }
+  button.ghost { background: #2e2450; color: #e6dbff; border-color: #6a54a8; box-shadow: 0 2px 0 #1c1436; }
+  button.danger { background: linear-gradient(#ff9a7a, #e85d3d); border-color: #8f2f16; color: #fff4ec; box-shadow: 0 2px 0 #5f1e0c; }
+  button.armed { outline: 3px solid #ffe9a8; }
+  main { width: 1280px; max-width: 100vw; flex: 1; display: flex; gap: 12px; padding: 0 12px 12px; min-height: 0; }
+  #boardwrap { position: relative; flex: none; }
+  canvas#board {
+    display: block; border-radius: 14px; border: 3px solid #57407f;
+    box-shadow: 0 14px 44px #000a, inset 0 0 0 2px #0006; background: #22331f;
+  }
+  #banner {
+    position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.92);
+    font-size: 44px; font-weight: bold; letter-spacing: 2px; text-align: center; pointer-events: none;
+    color: #ffe9a8; text-shadow: 0 3px 0 #6b2d12, 0 0 34px #ff7a2a; opacity: 0; transition: opacity .25s, transform .25s;
+    background: #140e24cc; border: 2px solid #ffb45e88; border-radius: 16px; padding: 16px 34px;
+  }
+  #banner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #banner small { display: block; font-size: 16px; letter-spacing: 1px; color: #e8dcc0; margin-top: 6px; }
+  aside { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+  .card { background: #1e1738e6; border: 1px solid #57407f; border-radius: 13px; padding: 9px 12px; }
+  .card h2 { font-size: 12px; letter-spacing: 2.5px; color: #b9a5e8; margin-bottom: 6px; }
+  #turnorder { display: flex; flex-direction: column; gap: 3px; }
+  .to-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 3px 7px; border-radius: 7px; background: #ffffff0d; }
+  .to-row.active { background: #ffb45e33; outline: 1px solid #ffb45e; font-weight: bold; }
+  .to-row.done { opacity: .42; }
+  .to-row .dot { width: 13px; height: 13px; border-radius: 50%; flex: none; border: 2px solid #0008; }
+  .to-row .hp { margin-left: auto; font-size: 12px; color: #cdbcf5; }
+  .to-row .chk { color: #8fe388; font-weight: bold; }
+  #unitcard .name { font-size: 19px; font-weight: bold; }
+  #unitcard .cls { color: #ffd98a; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+  #unitcard .stats { font-size: 13px; color: #e8dcc0; margin-top: 3px; line-height: 1.45; }
+  .hpbar { height: 11px; background: #0009; border-radius: 6px; overflow: hidden; margin: 5px 0 2px; border: 1px solid #ffffff33; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(90deg, #57c84e, #a5e86b); transition: width .3s; }
+  .hpbar i.low { background: linear-gradient(90deg, #d63c2a, #f2793d); }
+  #preview { font-size: 13.5px; line-height: 1.5; min-height: 42px; }
+  #preview b { color: #ffd98a; }
+  #preview .hurt { color: #ff9a7a; font-weight: bold; }
+  #preview .heal { color: #8fe388; font-weight: bold; }
+  #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #actions button { padding: 10px 6px; font-size: 14.5px; }
+  #log { flex: 1; min-height: 54px; overflow: hidden; font-size: 12.5px; line-height: 1.5; color: #d9cdea; }
+  #log div:first-child { color: #fff3d6; }
+  .overlay {
+    position: fixed; inset: 0; background: #0a06168f; display: none; align-items: center; justify-content: center; z-index: 5;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    width: 560px; max-width: 92vw; background: linear-gradient(#2b2148, #1a1232); border: 2px solid #ffb45e;
+    border-radius: 18px; padding: 26px 32px; text-align: center; box-shadow: 0 24px 70px #000;
+  }
+  .panel h2 { font-size: 38px; color: #ffd98a; letter-spacing: 1px; margin-bottom: 8px; }
+  .panel p { font-size: 15px; line-height: 1.55; color: #e8dcc0; }
+  .panel .row { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+  .panel table { margin: 12px auto 0; font-size: 14px; border-collapse: collapse; }
+  .panel td { padding: 3px 14px; text-align: left; }
+  .panel td:first-child { color: #ffd98a; font-weight: bold; text-align: right; }
+  .help-grid { text-align: left; font-size: 14px; line-height: 1.65; margin-top: 10px; }
+  .help-grid b { color: #ffd98a; }
+  kbd { background: #0d0a18; border: 1px solid #7a5fc0; border-bottom-width: 3px; border-radius: 5px; padding: 0 6px; font-family: inherit; font-size: 12.5px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMBERFALL<span class="sub">TACTICS</span></h1>
+  <div id="objective">Objective: <b>defeat both ash-waves</b> — or seize the <b>Ember Shrine</b> ◆ to win at once.</div>
+  <div class="spacer"></div>
+  <div class="pill" id="roundpill">Round 1 · Wave 1</div>
+  <button class="ghost" id="diffbtn" title="Toggle difficulty">Normal</button>
+  <button class="ghost" id="mutebtn" title="Sound on/off">🔊</button>
+  <button class="ghost" id="helpbtn">? Help</button>
+  <button id="restartbtn">↻ Restart</button>
+</header>
+<main>
+  <div id="boardwrap">
+    <canvas id="board" width="912" height="684" aria-label="Emberfall Tactics battle grid"></canvas>
+    <div id="banner"></div>
+  </div>
+  <aside>
+    <section class="card"><h2>TURN ORDER</h2><div id="turnorder"></div></section>
+    <section class="card" id="unitcard"></section>
+    <section class="card"><h2>FORECAST</h2><div id="preview">Select the glowing unit’s move, then attack.</div></section>
+    <div id="actions">
+      <button id="atkbtn" class="danger">⚔ Attack</button>
+      <button id="abibtn">✦ Ability</button>
+      <button id="waitbtn" class="ghost">Wait</button>
+      <button id="endbtn">End turn ⏎</button>
+    </div>
+    <section class="card" id="log" aria-label="Battle log"></section>
+  </aside>
+</main>
+
+<div class="overlay" id="titleov">
+  <div class="panel">
+    <h2>🔥 EMBERFALL TACTICS</h2>
+    <p>The Ash Horde has crossed the Ember River. Lead <b>Kael, Sora, Mira and Bram</b> across the
+       ford, hold the shrine hill, and break <b>two waves</b> of raiders — or seize the Ember Shrine
+       to end the battle in a single bold move.</p>
+    <div class="help-grid">
+      <b>Move</b> on the blue tiles · <b>Attack</b> red-ringed foes · each hero has one <b>✦ Ability</b>.<br>
+      Forest &amp; hills blunt damage · hills extend bow range · water blocks all but the bridge.<br>
+      Units act in <b>turn order</b> (right). Mouse or <kbd>WASD</kbd>/<kbd>←↑↓→</kbd> + <kbd>Enter</kbd>,
+      <kbd>F</kbd> attack, <kbd>E</kbd> ability, <kbd>Space</kbd> end turn, <kbd>Esc</kbd> cancel.
+    </div>
+    <div class="row">
+      <button id="startnormal" style="font-size:17px;padding:12px 26px">▶ Begin — Normal</button>
+      <button id="starthard" class="danger" style="font-size:17px;padding:12px 26px">☠ Hard</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="helpov">
+  <div class="panel">
+    <h2>How to play</h2>
+    <div class="help-grid">
+      <b>Turn order:</b> fastest unit acts first each round (panel, top right). On a hero’s turn:
+      move once (blue tiles), then attack or use an ability — in any order — then End turn.<br>
+      <b>Terrain:</b> 🌲 forest −2 damage taken, costs 2 to enter · ⛰ hill −2 damage, +1 bow range ·
+      🌊 river impassable · bridge crosses it · ◆ shrine: stand on it and press <b>Seize</b> to win.<br>
+      <b>Counterattack:</b> a surviving defender in range strikes back — check the Forecast panel.<br>
+      <b>Abilities:</b> Kael <i>Shield Bash</i> knocks back · Sora <i>Volley</i> splashes a cross ·
+      Mira <i>Mend</i> heals an ally · Bram <i>Earth Slam</i> hits all adjacent foes.<br>
+      <b>Keys:</b> <kbd>WASD</kbd>/<kbd>arrows</kbd> cursor · <kbd>Enter</kbd> confirm · <kbd>F</kbd> attack ·
+      <kbd>E</kbd> ability · <kbd>Space</kbd> end turn · <kbd>H</kbd> help · <kbd>R</kbd> restart.
+    </div>
+    <div class="row"><button id="helpclose">Back to battle</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="endov">
+  <div class="panel">
+    <h2 id="endtitle">Victory!</h2>
+    <p id="endtext"></p>
+    <table id="endstats"></table>
+    <div class="row">
+      <button id="againbtn" style="font-size:16px;padding:11px 24px">↻ Play again</button>
+      <button id="againhard" class="danger" style="font-size:16px;padding:11px 24px">☠ Try Hard</button>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
